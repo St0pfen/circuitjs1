@@ -21,6 +21,11 @@ import { Dialog } from "./Dialog";
 import { CirSim } from "./CirSim";
 import { KeyNames } from "./KeyNames";
 import { Locale } from "./Locale";
+import { ORIENTATION_ITEMS, type OrientationItem } from "./OrientationShortcuts";
+
+const ORIENTATION_LABELS: Record<OrientationItem, string> = {
+    rotateCW: "Rotate CW", rotateCCW: "Rotate CCW", mirrorX: "Mirror X", mirrorY: "Mirror Y",
+};
 
 export class ShortcutsDialog extends Dialog {
     sim: CirSim;
@@ -29,6 +34,9 @@ export class ShortcutsDialog extends Dialog {
     shortcuts: string[] = [];
     // target each row applies to: a mainMenuItems index, -1 for run/stop, -2 for command palette
     rowMenuItemIndex: number[] = [];
+    // for rows that run a command rather than a menu item's scheduled command, e.g.
+    // "cmd:edit:rotateCW" (the Edit menu's rotate/mirror entries)
+    rowCommand: string[] = [];
     okButton!: HTMLButtonElement;
 
     constructor(sim: CirSim) {
@@ -61,6 +69,7 @@ export class ShortcutsDialog extends Dialog {
             rowNames.push(item.getLabel());
             rowInitialShortcuts.push(item.getShortcut());
             this.rowMenuItemIndex.push(i);
+            this.rowCommand.push("");
         }
         let runStopShortcut = "";
         let commandPaletteShortcut = "/";
@@ -73,9 +82,24 @@ export class ShortcutsDialog extends Dialog {
         rowNames.push(Locale.LS("Start/Stop Simulation"));
         rowInitialShortcuts.push(runStopShortcut);
         this.rowMenuItemIndex.push(-1);
+        this.rowCommand.push("");
         rowNames.push(Locale.LS("Command Palette"));
         rowInitialShortcuts.push(commandPaletteShortcut);
         this.rowMenuItemIndex.push(-2); // not a mainMenuItems row; see enterPressed()
+        this.rowCommand.push("");
+        // rotate/mirror have no menu item of their own to read a shortcut from, so the
+        // row carries the command it runs
+        for (const item of ORIENTATION_ITEMS) {
+            const cmd = "cmd:edit:" + item;
+            let current = "";
+            for (const [key, value] of this.sim.shortcuts)
+                if (value === cmd)
+                    current = String.fromCharCode(key);
+            rowNames.push(Locale.LS(ORIENTATION_LABELS[item]));
+            rowInitialShortcuts.push(current);
+            this.rowMenuItemIndex.push(-3);
+            this.rowCommand.push(cmd);
+        }
 
         const table = document.createElement("table");
         sp.appendChild(table);
@@ -173,6 +197,9 @@ export class ShortcutsDialog extends Dialog {
             } else if (menuItemIndex === -2) {
                 if (str.length > 0)
                     this.sim.shortcuts.set(str.charCodeAt(0), CirSim.COMMAND_PALETTE_SHORTCUT_ACTION);
+            } else if (menuItemIndex === -3) {
+                if (str.length > 0)
+                    this.sim.shortcuts.set(str.charCodeAt(0), this.rowCommand[i]);
             }
         }
         // save to local storage

@@ -28,6 +28,7 @@ import { Graphics } from "./Graphics";
 import { Rectangle } from "./Rectangle";
 import { Locale } from "./Locale";
 import { ScrollValuePopup } from "./ScrollValuePopup";
+import { type OrientationItem } from "./OrientationShortcuts";
 
 // mode constants
 export class MouseManager {
@@ -133,6 +134,9 @@ export class MouseManager {
     private toolbarDragStartY: number = 0;
     private toolbarDragActive: boolean = false;
     private toolbarDragVertical: boolean = false;
+    // a quarter turn asked for with a keyboard shortcut while placing from the toolbar;
+    // kept apart from the shift gesture so releasing shift does not undo the rotation
+    private toolbarPreviewRotated: boolean = false;
     private toolbarDragAnchorX: number = 0;
     private toolbarDragAnchorY: number = 0;
 
@@ -280,7 +284,7 @@ export class MouseManager {
     toolbarDragOrientationChanged(vertical: boolean): void {
 	if (this.toolbarDragClass == null || this.dragElm == null)
 	    return;
-	this.toolbarDragVertical = vertical;
+	this.toolbarDragVertical = vertical !== this.toolbarPreviewRotated;
 	this.dragElm.dragPlace(this.toolbarDragAnchorX, this.toolbarDragAnchorY, this.toolbarDragVertical);
 	this.sim.repaint();
     }
@@ -294,6 +298,7 @@ export class MouseManager {
 	this.toolbarDragStartY = clientY;
 	this.toolbarDragActive = false;
 	this.toolbarDragVertical = false;
+	this.toolbarPreviewRotated = false;
     }
 
     cancelToolbarDrag(): void {
@@ -303,8 +308,25 @@ export class MouseManager {
 	}
 	this.toolbarDragClass = null;
 	this.toolbarDragActive = false;
+	this.toolbarPreviewRotated = false;
 	this.tempMouseMode = this.mouseMode;
 	this.dragging = false;
+    }
+
+    // Rotate the element being placed, from a keyboard shortcut.  Only the toolbar drag
+    // preview can be oriented: on the circuit area the drag itself sets the direction.
+    // Mirroring a preview would have to survive every drag() call, which the elements
+    // have no state for, so it stays a command on placed elements.
+    orientPreview(item: OrientationItem): boolean {
+	if (this.dragElm == null || !this.isToolbarDragPending())
+	    return false;
+	if (item == "mirrorX" || item == "mirrorY")
+	    return false;
+	this.toolbarPreviewRotated = !this.toolbarPreviewRotated;
+	this.toolbarDragVertical = !this.toolbarDragVertical;
+	this.dragElm.dragPlace(this.toolbarDragAnchorX, this.toolbarDragAnchorY, this.toolbarDragVertical);
+	this.sim.repaint();
+	return true;
     }
 
     toolbarDragMove(clientX: number, clientY: number, vertical: boolean): void {
@@ -327,7 +349,7 @@ export class MouseManager {
 	}
 	this.toolbarDragAnchorX = this.snapGrid(this.inverseTransformX(cx));
 	this.toolbarDragAnchorY = this.snapGrid(this.inverseTransformY(cy));
-	this.toolbarDragVertical = vertical;
+	this.toolbarDragVertical = vertical !== this.toolbarPreviewRotated;
 	// still loading (see CirSim.preloadClass())
 	if (this.dragElm == null && !CirSim.isClassLoaded(this.toolbarDragClass))
 	    return;
@@ -353,6 +375,7 @@ export class MouseManager {
 	const wasActive = this.toolbarDragActive;
 	this.toolbarDragClass = null;
 	this.toolbarDragActive = false;
+	this.toolbarPreviewRotated = false;
 	if (!wasActive)
 	    return; // no real drag happened; let the normal click switch modes as before
 	let createdElm: CircuitElm | null = null;

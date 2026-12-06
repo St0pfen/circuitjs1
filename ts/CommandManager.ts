@@ -42,6 +42,7 @@ import { Scope } from "./Scope";
 import { ScopeElm } from "./ScopeElm";
 import { parseIntStrict } from "./NumberParse";
 import { finishPastedModels, resolvePastedModels } from "./ModelTypes";
+import { ORIENTATION_ITEMS, type OrientationItem } from "./OrientationShortcuts";
 
 export class CommandManager {
 
@@ -172,6 +173,14 @@ export class CommandManager {
         if (item == "centercircuit") {
             this.app.undoManager?.pushUndo();
             this.app.centerCircuit();
+        }
+        // Rotate/mirror: act on the element being placed, else on the selection.  With neither
+        // a shortcut must not transform the whole circuit; the Edit menu entry still may.
+        if ((ORIENTATION_ITEMS as readonly string[]).includes(item)) {
+            if (this.app.mouse.orientPreview(item as OrientationItem))
+                return;
+            if (menu == "key" && this.countSelected() == 0)
+                return;
         }
         if (item == "rotateCCW") {
             this.app.undoManager?.pushUndo();

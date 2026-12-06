@@ -44,6 +44,7 @@ import { CommandPaletteRegistry } from "./CommandPaletteRegistry";
 import { EditDialog } from "./EditDialog";
 import { ComponentSearch } from "./ComponentSearch";
 import { Scrollbar } from "./Scrollbar";
+import { addOrientationDefaults } from "./OrientationShortcuts";
 
 // GWT KeyCodes equivalents
 const KEY_BACKSPACE = 8;
@@ -2226,7 +2227,9 @@ export class UIManager {
 
     saveShortcuts(): void {
         try {
-            let str = "1";
+            // version 2 added the rotate/mirror rows; a "1" blob gets their defaults
+            // seeded on load (see loadShortcuts)
+            let str = "2";
             for (const [key, sh] of this.app.shortcuts)
                 str += ";" + key + "=" + sh;
             localStorage.setItem("shortcuts", str);
@@ -2236,7 +2239,12 @@ export class UIManager {
     loadShortcuts(): void {
         try {
             const str = localStorage.getItem("shortcuts");
-            if (str == null) return;
+            if (str == null) {
+                // nothing saved yet: keep whatever the element palette registered and
+                // add the built-in orientation keys
+                addOrientationDefaults(this.app.shortcuts);
+                return;
+            }
             const keys = str.split(";");
 
             this.app.shortcuts.clear();
@@ -2265,6 +2273,10 @@ export class UIManager {
                     }
                 }
             }
+            // a "1" blob predates the rotate/mirror rows: give them their defaults once,
+            // leaving any key this user already assigned alone
+            if (parseIntStrict(keys[0]) < 2)
+                addOrientationDefaults(this.app.shortcuts);
         } catch (e) {}
     }
 
